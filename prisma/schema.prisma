@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// Future PostgreSQL Migration Constraints (to add in migration SQL):
+//
+// 1. Booking time range validity:
+//    ALTER TABLE "Booking"
+//    ADD CONSTRAINT "booking_end_after_start" CHECK ("endAt" > "startAt");
+//
+// 2. Prevent overlapping active provider bookings (CANCELLED releases slot):
+//    CREATE EXTENSION IF NOT EXISTS btree_gist;
+//    ALTER TABLE "Booking"
+//    ADD CONSTRAINT "no_overlapping_active_provider_bookings"
+//    EXCLUDE USING gist (
+//      "providerId" WITH =,
+//      tstzrange("startAt", "endAt", '[)') WITH &&
+//    )
+//    WHERE ("status" != 'CANCELLED');
+//
+// 3. Ensure at most one PAID payment settles a booking (supports retries):
+//    CREATE UNIQUE INDEX "one_paid_payment_per_booking"
+//    ON "Payment" ("bookingId")
+//    WHERE ("status" = 'PAID');
+// ============================================================================
+
+enum Role {
+  CUSTOMER
+  SERVICE_PROVIDER
+  ADMIN
+}
+
+enum AuthProvider {
+  LOCAL
+  GOOGLE
+}
+
+enum BookingStatus {
+  PENDING
+  PAID
+  APPROVED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+}
+
+model User {
+  id           String       @id @default(cuid())
+  name         String
+  email        String       @unique
+  passwordHash String?
+  role         Role         @default(CUSTOMER)
+  authProvider AuthProvider @default(LOCAL)
+  googleId     String?      @unique
+  isBlocked    Boolean      @default(false)
+  phone        String?
+  address      String?
+  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime     @updatedAt @db.Timestamptz(3)
+
+  services         Service[]
+  customerBookings Booking[] @relation("CustomerBookings")
+  providerBookings Booking[] @relation("ProviderBookings")
+  payments         Payment[]
+}
+
+model Service {
+  id              String   @id @default(cuid())
+  title           String
+  description     String
+  category        String
+  price           Decimal  @db.Decimal(10, 2)
+  durationMinutes Int      @default(60)
+  isActive        Boolean  @default(true)
+  providerId      String
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @db.Timestamptz(3)
+
+  provider User      @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  bookings Booking[]
+
+  @@index([providerId])
+  @@index([category, isActive])
+}
+
+model Booking {
+  id              String        @id @default(cuid())
+  customerId      String
+  providerId      String
+  serviceId       String
+  startAt         DateTime      @db.Timestamptz(3)
+  endAt           DateTime      @db.Timestamptz(3)
+  durationMinutes Int
+  totalAmount     Decimal       @db.Decimal(10, 2)
+  status          BookingStatus @default(PENDING)
+  address         String
+  notes           String?
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
+
+  customer User      @relation("CustomerBookings", fields: [customerId], references: [id], onDelete: Restrict)
+  provider User      @relation("ProviderBookings", fields: [providerId], references: [id], onDelete: Restrict)
+  service  Service   @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  payments Payment[]
+
+  @@index([customerId, status])
+  @@index([providerId, startAt, endAt, status])
+  @@index([serviceId])
+}
+
+model Payment {
+  id            String        @id @default(cuid())
+  bookingId     String
+  customerId    String
+  amount        Decimal       @db.Decimal(10, 2)
+  currency      String        @default("BDT")
+  provider      String        @default("SSLCOMMERZ")
+  transactionId String        @unique
+  valId         String?
+  bankTranId    String?
+  cardType      String?
+  status        PaymentStatus @default(PENDING)
+  paidAt        DateTime?     @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @db.Timestamptz(3)
+
+  booking  Booking @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  customer User    @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@index([bookingId, status])
+  @@index([customerId, status])
+}
