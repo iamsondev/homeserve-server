@@ -38,12 +38,12 @@ app.get("/health", (_req, res) => {
   });
 });
 
-app.use("/api/auth", authRoutes);
-app.use("/api/users", usersRoutes);
-app.use("/api/services", servicesRoutes);
-app.use("/api/bookings", bookingsRoutes);
-app.use("/api/payments", paymentsRoutes);
-app.use("/api/dashboard", dashboardRoutes);
+app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/users", usersRoutes);
+app.use("/api/v1/services", servicesRoutes);
+app.use("/api/v1/bookings", bookingsRoutes);
+app.use("/api/v1/payments", paymentsRoutes);
+app.use("/api/v1/dashboard", dashboardRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

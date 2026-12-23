@@ -18,7 +18,7 @@ export const verifyOrigin = (
     return;
   }
 
-  if (req.path.startsWith("/api/payments/sslcommerz/")) {
+  if (req.path.startsWith("/api/v1/payments/sslcommerz/")) {
     next();
     return;
   }
