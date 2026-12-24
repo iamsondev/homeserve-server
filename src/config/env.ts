@@ -28,6 +28,7 @@ const envSchema = z
     DEMO_PROVIDER_PASSWORD: z.string().optional(),
     DEMO_ADMIN_EMAIL: z.string().optional(),
     DEMO_ADMIN_PASSWORD: z.string().optional(),
+    STRIPE_SECRET_KEY: z.string().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === "production") {

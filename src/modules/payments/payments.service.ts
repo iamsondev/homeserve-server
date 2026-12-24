@@ -1,9 +1,17 @@
 import crypto from "crypto";
 import { Prisma } from "@prisma/client";
+import Stripe from "stripe";
 import { env } from "../../config/env";
 import { prisma } from "../../config/prisma";
 import { AppError } from "../../utils/AppError";
 import { ListPaymentsQuery } from "./payments.validation";
+
+const getStripeClient = (): Stripe => {
+  if (!env.STRIPE_SECRET_KEY) {
+    throw new AppError("Stripe payment gateway is not configured", 503);
+  }
+  return new Stripe(env.STRIPE_SECRET_KEY);
+};
 
 const getSslcBaseUrl = (): string =>
   env.SSLC_IS_LIVE
@@ -21,7 +29,7 @@ const requireSslcConfig = () => {
 };
 
 export const initiatePayment = async (customerId: string, bookingId: string) => {
-  const { storeId, storePass } = requireSslcConfig();
+  const stripe = getStripeClient();
 
   const booking = await prisma.booking.findUnique({
     where: { id: bookingId },
@@ -53,7 +61,7 @@ export const initiatePayment = async (customerId: string, bookingId: string) => 
   }
 
   const transactionId = `HS-${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
-  const amountStr = Number(booking.totalAmount).toFixed(2);
+  const unitAmount = Math.round(Number(booking.totalAmount) * 100);
 
   const payment = await prisma.payment.create({
     data: {
@@ -61,70 +69,126 @@ export const initiatePayment = async (customerId: string, bookingId: string) => 
       customerId,
       amount: booking.totalAmount,
       currency: "BDT",
-      provider: "SSLCOMMERZ",
+      provider: "STRIPE",
       transactionId,
       status: "PENDING",
     },
   });
 
-  const params = new URLSearchParams({
-    store_id: storeId,
-    store_passwd: storePass,
-    total_amount: amountStr,
-    currency: "BDT",
-    tran_id: transactionId,
-    success_url: `${env.SERVER_URL}/api/v1/payments/sslcommerz/success`,
-    fail_url: `${env.SERVER_URL}/api/v1/payments/sslcommerz/fail`,
-    cancel_url: `${env.SERVER_URL}/api/v1/payments/sslcommerz/cancel`,
-    ipn_url: `${env.SERVER_URL}/api/v1/payments/sslcommerz/ipn`,
-    shipping_method: "NO",
-    product_name: booking.service.title,
-    product_category: booking.service.category,
-    product_profile: "general",
-    cus_name: booking.customer.name,
-    cus_email: booking.customer.email,
-    cus_add1: booking.address,
-    cus_city: "Dhaka",
-    cus_country: "Bangladesh",
-    cus_phone: booking.customer.phone || "01700000000",
-  });
+  try {
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      customer_email: booking.customer.email,
+      line_items: [
+        {
+          price_data: {
+            currency: "bdt",
+            product_data: {
+              name: booking.service.title,
+              description: `HomeServe booking (${booking.service.category})`,
+            },
+            unit_amount: unitAmount,
+          },
+          quantity: 1,
+        },
+      ],
+      metadata: {
+        bookingId: booking.id,
+        transactionId,
+        customerId,
+      },
+      success_url: `${env.CLIENT_URL}/payment/success?session_id={CHECKOUT_SESSION_ID}`,
+      cancel_url: `${env.CLIENT_URL}/payment/cancel?tran_id=${encodeURIComponent(transactionId)}`,
+    });
 
-  const response = await fetch(`${getSslcBaseUrl()}/gwprocess/v4/api.php`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: params.toString(),
-  });
+    if (!session.url) {
+      throw new AppError("Stripe did not return a checkout URL", 502);
+    }
 
-  if (!response.ok) {
+    return {
+      gatewayUrl: session.url,
+      transactionId,
+      payment,
+    };
+  } catch (err) {
     await prisma.payment.update({
       where: { id: payment.id },
       data: { status: "FAILED" },
     });
-    throw new AppError("Failed to initiate payment with SSLCommerz", 502);
+    if (err instanceof AppError) {
+      throw err;
+    }
+    throw new AppError("Failed to initiate payment with Stripe", 502);
+  }
+};
+
+export const verifyStripeSession = async (
+  sessionId: string,
+  customerId: string
+) => {
+  const stripe = getStripeClient();
+
+  let session: Stripe.Checkout.Session;
+  try {
+    session = await stripe.checkout.sessions.retrieve(sessionId);
+  } catch {
+    throw new AppError("Invalid or unknown Stripe session", 400);
   }
 
-  const data = (await response.json()) as {
-    status?: string;
-    GatewayPageURL?: string;
-    failedreason?: string;
-  };
+  const transactionId = session.metadata?.transactionId;
+  if (!transactionId) {
+    throw new AppError("Missing transaction metadata in Stripe session", 400);
+  }
 
-  if (data.status !== "SUCCESS" || !data.GatewayPageURL) {
-    await prisma.payment.update({
+  const payment = await prisma.payment.findUnique({
+    where: { transactionId },
+  });
+
+  if (!payment) {
+    throw new AppError("Payment record not found", 404);
+  }
+
+  if (payment.customerId !== customerId) {
+    throw new AppError("You do not have access to this payment", 403);
+  }
+
+  if (payment.status === "PAID") {
+    return { payment, alreadySettled: true };
+  }
+
+  const expectedAmount = Math.round(Number(payment.amount) * 100);
+  if (
+    session.payment_status !== "paid" ||
+    session.amount_total !== expectedAmount ||
+    session.currency?.toUpperCase() !== payment.currency
+  ) {
+    throw new AppError("Stripe payment verification failed", 400);
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const updatedPayment = await tx.payment.update({
       where: { id: payment.id },
-      data: { status: "FAILED" },
+      data: {
+        status: "PAID",
+        valId: session.id,
+        bankTranId:
+          typeof session.payment_intent === "string"
+            ? session.payment_intent
+            : null,
+        cardType: "STRIPE_CARD",
+        paidAt: new Date(),
+      },
     });
-    throw new AppError(
-      data.failedreason || "Payment gateway did not return a checkout URL",
-      502
-    );
-  }
 
-  return {
-    gatewayUrl: data.GatewayPageURL,
-    transactionId,
-    payment,
-  };
+    await tx.booking.updateMany({
+      where: { id: payment.bookingId, status: "PENDING" },
+      data: { status: "PAID" },
+    });
+
+    return updatedPayment;
+  });
+
+  return { payment: updated, alreadySettled: false };
 };
 
 export const verifyAndSettlePayment = async (tranId: string, valId?: string) => {

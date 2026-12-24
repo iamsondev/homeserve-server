@@ -6,6 +6,7 @@ import {
   initiatePaymentSchema,
   listPaymentsQuerySchema,
   sslcommerzCallbackSchema,
+  verifyStripeSchema,
 } from "./payments.validation";
 
 export const initiatePayment = asyncHandler(async (req: Request, res: Response) => {
@@ -18,6 +19,24 @@ export const initiatePayment = asyncHandler(async (req: Request, res: Response) 
     data: result,
   });
 });
+
+export const verifyStripeSession = asyncHandler(
+  async (req: Request, res: Response) => {
+    const { sessionId } = verifyStripeSchema.parse(req.body);
+    const result = await paymentsService.verifyStripeSession(
+      sessionId,
+      req.user!.id
+    );
+
+    res.status(200).json({
+      success: true,
+      message: result.alreadySettled
+        ? "Payment already verified"
+        : "Payment verified successfully",
+      data: { payment: result.payment },
+    });
+  }
+);
 
 export const sslcommerzSuccess = asyncHandler(async (req: Request, res: Response) => {
   const { tran_id, val_id } = sslcommerzCallbackSchema.parse(req.body);

@@ -10,6 +10,12 @@ router.post(
   authorize("CUSTOMER"),
   paymentsController.initiatePayment
 );
+router.post(
+  "/stripe/verify",
+  authenticate,
+  authorize("CUSTOMER"),
+  paymentsController.verifyStripeSession
+);
 router.get(
   "/my",
   authenticate,
