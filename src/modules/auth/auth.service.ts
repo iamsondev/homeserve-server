@@ -65,45 +65,6 @@ export const registerUser = async (input: RegisterInput) => {
   return { user, token };
 };
 
-const DEMO_CREDENTIALS: Record<
-  DemoLoginInput["role"],
-  { email?: string; password?: string }
-> = {
-  CUSTOMER: {
-    email: env.DEMO_CUSTOMER_EMAIL,
-    password: env.DEMO_CUSTOMER_PASSWORD,
-  },
-  SERVICE_PROVIDER: {
-    email: env.DEMO_PROVIDER_EMAIL,
-    password: env.DEMO_PROVIDER_PASSWORD,
-  },
-  ADMIN: {
-    email: env.DEMO_ADMIN_EMAIL,
-    password: env.DEMO_ADMIN_PASSWORD,
-  },
-};
-
-export const loginWithDemoRole = async (role: DemoLoginInput["role"]) => {
-  const creds = DEMO_CREDENTIALS[role];
-  if (!creds.email || !creds.password) {
-    throw new AppError(
-      `Demo account for ${role} is not configured on the server`,
-      503
-    );
-  }
-
-  const { user, token } = await loginUser({
-    email: creds.email.trim().toLowerCase(),
-    password: creds.password,
-  });
-
-  if (user.role !== role) {
-    throw new AppError("Configured demo account role mismatch", 403);
-  }
-
-  return { user, token };
-};
-
 export const loginUser = async (input: LoginInput) => {
   const user = await prisma.user.findUnique({
     where: { email: input.email },
@@ -129,35 +90,6 @@ export const loginUser = async (input: LoginInput) => {
   const { passwordHash: _removed, ...safeUser } = user;
   const token = signAccessToken({ sub: safeUser.id, role: safeUser.role });
   return { user: safeUser, token };
-};
-
-export const loginWithDemoRole = async (
-  role: "CUSTOMER" | "SERVICE_PROVIDER" | "ADMIN"
-) => {
-  const credsMap: Record<
-    "CUSTOMER" | "SERVICE_PROVIDER" | "ADMIN",
-    { email?: string; password?: string }
-  > = {
-    CUSTOMER: {
-      email: process.env.DEMO_CUSTOMER_EMAIL,
-      password: process.env.DEMO_CUSTOMER_PASSWORD,
-    },
-    SERVICE_PROVIDER: {
-      email: process.env.DEMO_PROVIDER_EMAIL,
-      password: process.env.DEMO_PROVIDER_PASSWORD,
-    },
-    ADMIN: {
-      email: process.env.DEMO_ADMIN_EMAIL,
-      password: process.env.DEMO_ADMIN_PASSWORD,
-    },
-  };
-
-  const creds = credsMap[role];
-  if (!creds.email || !creds.password) {
-    throw new AppError("Demo account for this role is not configured", 503);
-  }
-
-  return loginUser({ email: creds.email, password: creds.password });
 };
 
 export const loginWithGoogle = async (input: GoogleLoginInput) => {
