@@ -29,10 +29,4 @@ router.get(
   paymentsController.listAllPayments
 );
 
-// SSLCommerz server-to-server & gateway callbacks
-router.post("/sslcommerz/success", paymentsController.sslcommerzSuccess);
-router.post("/sslcommerz/fail", paymentsController.sslcommerzFail);
-router.post("/sslcommerz/cancel", paymentsController.sslcommerzCancel);
-router.post("/sslcommerz/ipn", paymentsController.sslcommerzIpn);
-
 export default router;

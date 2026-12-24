@@ -15,10 +15,4 @@ export const listPaymentsQuerySchema = z.object({
   status: z.nativeEnum(PaymentStatus).optional(),
 });
 
-export const sslcommerzCallbackSchema = z.object({
-  tran_id: z.string().min(1),
-  val_id: z.string().optional(),
-  status: z.string().optional(),
-});
-
 export type ListPaymentsQuery = z.infer<typeof listPaymentsQuerySchema>;
