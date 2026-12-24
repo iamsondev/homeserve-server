@@ -2,6 +2,10 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../config/prisma";
 import { AppError } from "../../utils/AppError";
 import {
+  deleteCloudinaryAsset,
+  uploadImageBuffer,
+} from "../../utils/cloudinary";
+import {
   CreateServiceInput,
   ListServicesQuery,
   UpdateServiceInput,
@@ -15,6 +19,7 @@ const serviceSelect = {
   price: true,
   durationMinutes: true,
   isActive: true,
+  imageUrl: true,
   providerId: true,
   createdAt: true,
   updatedAt: true,
@@ -182,4 +187,75 @@ export const deleteOrDeactivateService = async (
 
   await prisma.service.delete({ where: { id } });
   return { action: "deleted" as const, service: null };
+};
+
+export const uploadServiceImage = async (
+  id: string,
+  providerId: string,
+  fileBuffer: Buffer
+) => {
+  const existing = await prisma.service.findUnique({
+    where: { id },
+    select: { id: true, providerId: true, imagePublicId: true },
+  });
+
+  if (!existing) {
+    throw new AppError("Service not found", 404);
+  }
+
+  if (existing.providerId !== providerId) {
+    throw new AppError("You can only update images for your own services", 403);
+  }
+
+  const uploaded = await uploadImageBuffer(fileBuffer, "homeserve/services");
+
+  try {
+    const updated = await prisma.service.update({
+      where: { id },
+      data: {
+        imageUrl: uploaded.secureUrl,
+        imagePublicId: uploaded.publicId,
+      },
+      select: serviceSelect,
+    });
+
+    if (existing.imagePublicId) {
+      await deleteCloudinaryAsset(existing.imagePublicId);
+    }
+
+    return updated;
+  } catch (err) {
+    await deleteCloudinaryAsset(uploaded.publicId);
+    throw err;
+  }
+};
+
+export const removeServiceImage = async (id: string, providerId: string) => {
+  const existing = await prisma.service.findUnique({
+    where: { id },
+    select: { id: true, providerId: true, imagePublicId: true },
+  });
+
+  if (!existing) {
+    throw new AppError("Service not found", 404);
+  }
+
+  if (existing.providerId !== providerId) {
+    throw new AppError("You can only remove images for your own services", 403);
+  }
+
+  const updated = await prisma.service.update({
+    where: { id },
+    data: {
+      imageUrl: null,
+      imagePublicId: null,
+    },
+    select: serviceSelect,
+  });
+
+  if (existing.imagePublicId) {
+    await deleteCloudinaryAsset(existing.imagePublicId);
+  }
+
+  return updated;
 };

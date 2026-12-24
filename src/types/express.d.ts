@@ -9,6 +9,7 @@ export interface AuthenticatedUser {
   isBlocked: boolean;
   phone: string | null;
   address: string | null;
+  avatarUrl: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

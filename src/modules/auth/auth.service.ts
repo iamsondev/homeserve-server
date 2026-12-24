@@ -18,6 +18,7 @@ const safeUserSelect = {
   isBlocked: true,
   phone: true,
   address: true,
+  avatarUrl: true,
   createdAt: true,
   updatedAt: true,
 } as const;

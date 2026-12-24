@@ -1,6 +1,10 @@
 import { Prisma, Role } from "@prisma/client";
 import { prisma } from "../../config/prisma";
 import { AppError } from "../../utils/AppError";
+import {
+  deleteCloudinaryAsset,
+  uploadImageBuffer,
+} from "../../utils/cloudinary";
 import { ListUsersQuery } from "./users.validation";
 
 const safeUserSelect = {
@@ -12,6 +16,7 @@ const safeUserSelect = {
   isBlocked: true,
   phone: true,
   address: true,
+  avatarUrl: true,
   createdAt: true,
   updatedAt: true,
 } as const;
@@ -134,4 +139,63 @@ export const updateUserBlockStatus = async (
     data: { isBlocked },
     select: safeUserSelect,
   });
+};
+
+export const uploadMyAvatar = async (userId: string, fileBuffer: Buffer) => {
+  const existing = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, avatarPublicId: true },
+  });
+
+  if (!existing) {
+    throw new AppError("User not found", 404);
+  }
+
+  const uploaded = await uploadImageBuffer(fileBuffer, "homeserve/avatars");
+
+  try {
+    const updated = await prisma.user.update({
+      where: { id: userId },
+      data: {
+        avatarUrl: uploaded.secureUrl,
+        avatarPublicId: uploaded.publicId,
+      },
+      select: safeUserSelect,
+    });
+
+    if (existing.avatarPublicId) {
+      await deleteCloudinaryAsset(existing.avatarPublicId);
+    }
+
+    return updated;
+  } catch (err) {
+    await deleteCloudinaryAsset(uploaded.publicId);
+    throw err;
+  }
+};
+
+export const removeMyAvatar = async (userId: string) => {
+  const existing = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, avatarPublicId: true },
+  });
+
+  if (!existing) {
+    throw new AppError("User not found", 404);
+  }
+
+  const updated = await prisma.user.update({
+    where: { id: userId },
+    data: {
+      avatarUrl: null,
+      avatarPublicId: null,
+    },
+    select: safeUserSelect,
+  });
+
+  if (existing.avatarPublicId) {
+    await deleteCloudinaryAsset(existing.avatarPublicId);
+  }
+
+  return updated;
 };

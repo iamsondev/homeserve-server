@@ -38,6 +38,7 @@ See `.env.example` for all required placeholders:
 - `JWT_SECRET` (32+ characters in production), `JWT_EXPIRES_IN`
 - `GOOGLE_CLIENT_ID`
 - `SSLC_STORE_ID`, `SSLC_STORE_PASS`, `SSLC_IS_LIVE`
+- `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
 
 ## Prisma Migration & PostgreSQL Constraints
 
@@ -67,8 +68,8 @@ Then apply with `npx prisma migrate dev` (or `npx prisma migrate deploy` in prod
 
 - `GET /health` — Health check
 - `/api/v1/auth` — `POST /register`, `POST /login`, `POST /google`, `POST /logout`, `GET /me`
-- `/api/v1/users` — Admin user listing, details, role update, block/unblock
-- `/api/v1/services` — Public discovery (`GET /`, `GET /:id`), provider CRUD (`GET /my`, `POST /`, `PATCH /:id`, `DELETE /:id`)
+- `/api/v1/users` — Admin user listing, details, role update, block/unblock; `PATCH /me/avatar` and `DELETE /me/avatar` for customer/provider profile pictures
+- `/api/v1/services` — Public discovery (`GET /`, `GET /:id`), provider CRUD (`GET /my`, `POST /`, `PATCH /:id`, `DELETE /:id`), and service image upload/removal (`POST /:id/image`, `DELETE /:id/image`)
 - `/api/v1/bookings` — Customer/provider booking creation, listing, cancellation, and status transitions
 - `/api/v1/payments` — SSLCommerz initiation, server-side verification callbacks (`success`, `fail`, `cancel`, `ipn`), customer & admin history
 - `/api/v1/dashboard` — Role-specific statistics (`/customer`, `/provider`, `/admin`)

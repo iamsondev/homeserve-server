@@ -65,9 +65,11 @@ model User {
   authProvider AuthProvider @default(LOCAL)
   googleId     String?      @unique
   isBlocked    Boolean      @default(false)
-  phone        String?
-  address      String?
-  createdAt    DateTime     @default(now()) @db.Timestamptz(3)
+  phone          String?
+  address        String?
+  avatarUrl      String?
+  avatarPublicId String?
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime     @updatedAt @db.Timestamptz(3)
 
   services         Service[]
@@ -84,6 +86,8 @@ model Service {
   price           Decimal  @db.Decimal(10, 2)
   durationMinutes Int      @default(60)
   isActive        Boolean  @default(true)
+  imageUrl        String?
+  imagePublicId   String?
   providerId      String
   createdAt       DateTime @default(now()) @db.Timestamptz(3)
   updatedAt       DateTime @updatedAt @db.Timestamptz(3)

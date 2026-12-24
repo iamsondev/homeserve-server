@@ -1,4 +1,5 @@
 import { ErrorRequestHandler } from "express";
+import multer from "multer";
 import { ZodError } from "zod";
 import { env } from "../config/env";
 import { AppError } from "../utils/AppError";
@@ -12,6 +13,18 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
         path: issue.path.join("."),
         message: issue.message,
       })),
+    });
+    return;
+  }
+
+  if (err instanceof multer.MulterError) {
+    const message =
+      err.code === "LIMIT_FILE_SIZE"
+        ? "File too large (max 5 MB)"
+        : "Invalid file upload";
+    res.status(400).json({
+      success: false,
+      message,
     });
     return;
   }

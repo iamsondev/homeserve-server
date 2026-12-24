@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { AppError } from "../../utils/AppError";
 import { asyncHandler } from "../../utils/asyncHandler";
 import * as usersService from "./users.service";
 import {
@@ -49,6 +50,30 @@ export const updateUserBlockStatus = asyncHandler(async (req: Request, res: Resp
   res.status(200).json({
     success: true,
     message: isBlocked ? "User blocked" : "User unblocked",
+    data: { user },
+  });
+});
+
+export const uploadMyAvatar = asyncHandler(async (req: Request, res: Response) => {
+  if (!req.file) {
+    throw new AppError("Image file is required", 400);
+  }
+
+  const user = await usersService.uploadMyAvatar(req.user!.id, req.file.buffer);
+
+  res.status(200).json({
+    success: true,
+    message: "Profile picture updated",
+    data: { user },
+  });
+});
+
+export const removeMyAvatar = asyncHandler(async (req: Request, res: Response) => {
+  const user = await usersService.removeMyAvatar(req.user!.id);
+
+  res.status(200).json({
+    success: true,
+    message: "Profile picture removed",
     data: { user },
   });
 });

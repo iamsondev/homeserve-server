@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { authenticate, authorize } from "../../middlewares/auth";
+import { uploadSingleImage } from "../../middlewares/upload";
 import * as servicesController from "./services.controller";
 
 const router = Router();
@@ -30,6 +31,19 @@ router.delete(
   authenticate,
   authorize("SERVICE_PROVIDER"),
   servicesController.deleteService
+);
+router.post(
+  "/:id/image",
+  authenticate,
+  authorize("SERVICE_PROVIDER"),
+  uploadSingleImage,
+  servicesController.uploadServiceImage
+);
+router.delete(
+  "/:id/image",
+  authenticate,
+  authorize("SERVICE_PROVIDER"),
+  servicesController.removeServiceImage
 );
 
 export default router;

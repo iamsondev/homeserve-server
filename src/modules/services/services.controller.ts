@@ -1,4 +1,5 @@
 import { Request, Response } from "express";
+import { AppError } from "../../utils/AppError";
 import { asyncHandler } from "../../utils/asyncHandler";
 import * as servicesService from "./services.service";
 import {
@@ -74,5 +75,35 @@ export const deleteService = asyncHandler(async (req: Request, res: Response) =>
         ? "Service has existing bookings and was deactivated instead of deleted"
         : "Service deleted",
     data: result.service ? { service: result.service } : null,
+  });
+});
+
+export const uploadServiceImage = asyncHandler(async (req: Request, res: Response) => {
+  const { id } = serviceIdParamSchema.parse(req.params);
+  if (!req.file) {
+    throw new AppError("Image file is required", 400);
+  }
+
+  const service = await servicesService.uploadServiceImage(
+    id,
+    req.user!.id,
+    req.file.buffer
+  );
+
+  res.status(200).json({
+    success: true,
+    message: "Service image uploaded",
+    data: { service },
+  });
+});
+
+export const removeServiceImage = asyncHandler(async (req: Request, res: Response) => {
+  const { id } = serviceIdParamSchema.parse(req.params);
+  const service = await servicesService.removeServiceImage(id, req.user!.id);
+
+  res.status(200).json({
+    success: true,
+    message: "Service image removed",
+    data: { service },
   });
 });
