@@ -78,6 +78,11 @@ Available scripts in `package.json`:
    - `20261223000002_booking_payment_constraints` — `CHECK ("endAt" > "startAt")`, `btree_gist` exclusion constraint preventing overlapping active provider bookings, and partial unique index `one_paid_payment_per_booking`.
    - `20261224000001_add_cloudinary_images` — `avatarUrl`/`avatarPublicId` on `User` and `imageUrl`/`imagePublicId` on `Service`.
 3. Apply migrations in production with `npx prisma migrate deploy`.
+4. Seed demo accounts (after setting `DEMO_*` variables in `.env` pointing to your local or Neon database):
+   ```bash
+   npm run prisma:seed
+   ```
+   *(This upserts only the configured `DEMO_*` emails with their respective roles and `bcryptjs` password hashes; it is never run automatically during startup or deployment.)*
 
 ## Deployment
 
