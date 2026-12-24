@@ -12,9 +12,9 @@ const ensureCloudinaryConfigured = (): void => {
   }
 
   cloudinary.config({
-    cloud_name: env.CLOUDINARY_CLOUD_NAME,
-    api_key: env.CLOUDINARY_API_KEY,
-    api_secret: env.CLOUDINARY_API_SECRET,
+    cloud_name: env.CLOUDINARY_CLOUD_NAME.trim(),
+    api_key: env.CLOUDINARY_API_KEY.trim(),
+    api_secret: env.CLOUDINARY_API_SECRET.trim(),
   });
 };
 
@@ -38,12 +38,31 @@ export const uploadImageBuffer = (
       (error, result) => {
         if (error || !result) {
           const errObj = error as
-            | { name?: string; message?: string; http_code?: number }
+            | {
+                name?: unknown;
+                message?: unknown;
+                http_code?: unknown;
+                error?: { message?: unknown };
+                response?: { statusCode?: unknown };
+              }
             | undefined;
+          const nestedMessage =
+            typeof errObj?.error?.message === "string"
+              ? errObj.error.message
+              : undefined;
           console.error("Cloudinary upload failed:", {
-            name: errObj?.name ?? "UnknownError",
-            message: errObj?.message ?? "No result returned from Cloudinary",
-            httpCode: errObj?.http_code,
+            name: typeof errObj?.name === "string" ? errObj.name : "UnknownError",
+            message:
+              typeof errObj?.message === "string"
+                ? errObj.message
+                : "No result returned from Cloudinary",
+            httpCode:
+              typeof errObj?.http_code === "number" ? errObj.http_code : undefined,
+            responseStatus:
+              typeof errObj?.response?.statusCode === "number"
+                ? errObj.response.statusCode
+                : undefined,
+            nestedMessage,
           });
           reject(new AppError("Failed to upload image to Cloudinary", 502));
           return;
