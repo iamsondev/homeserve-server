@@ -7,7 +7,7 @@ const ALLOWED_MIME_TYPES = new Set([
   "image/webp",
 ]);
 
-const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024; // 4 MB (within Vercel 4.5 MB limit)
 
 const upload = multer({
   storage: multer.memoryStorage(),
