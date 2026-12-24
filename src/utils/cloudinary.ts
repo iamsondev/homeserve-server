@@ -37,6 +37,14 @@ export const uploadImageBuffer = (
       },
       (error, result) => {
         if (error || !result) {
+          const errObj = error as
+            | { name?: string; message?: string; http_code?: number }
+            | undefined;
+          console.error("Cloudinary upload failed:", {
+            name: errObj?.name ?? "UnknownError",
+            message: errObj?.message ?? "No result returned from Cloudinary",
+            httpCode: errObj?.http_code,
+          });
           reject(new AppError("Failed to upload image to Cloudinary", 502));
           return;
         }
