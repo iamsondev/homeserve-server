@@ -22,6 +22,12 @@ const envSchema = z
     CLOUDINARY_CLOUD_NAME: z.string().optional(),
     CLOUDINARY_API_KEY: z.string().optional(),
     CLOUDINARY_API_SECRET: z.string().optional(),
+    DEMO_CUSTOMER_EMAIL: z.string().optional(),
+    DEMO_CUSTOMER_PASSWORD: z.string().optional(),
+    DEMO_PROVIDER_EMAIL: z.string().optional(),
+    DEMO_PROVIDER_PASSWORD: z.string().optional(),
+    DEMO_ADMIN_EMAIL: z.string().optional(),
+    DEMO_ADMIN_PASSWORD: z.string().optional(),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === "production") {

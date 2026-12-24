@@ -7,6 +7,7 @@ import {
 } from "../../utils/jwt";
 import * as authService from "./auth.service";
 import {
+  demoLoginSchema,
   googleLoginSchema,
   loginSchema,
   registerSchema,
@@ -44,6 +45,18 @@ export const googleLogin = asyncHandler(async (req: Request, res: Response) => {
   res.status(200).json({
     success: true,
     message: "Google login successful",
+    data: { user },
+  });
+});
+
+export const demoLogin = asyncHandler(async (req: Request, res: Response) => {
+  const { role } = demoLoginSchema.parse(req.body);
+  const { user, token } = await authService.loginWithDemoRole(role);
+
+  res.cookie(AUTH_COOKIE_NAME, token, getAuthCookieOptions());
+  res.status(200).json({
+    success: true,
+    message: "Demo login successful",
     data: { user },
   });
 });
