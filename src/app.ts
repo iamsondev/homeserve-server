@@ -6,6 +6,7 @@ import { env } from "./config/env";
 import { errorHandler } from "./middlewares/errorHandler";
 import { notFound } from "./middlewares/notFound";
 import { verifyOrigin } from "./middlewares/verifyOrigin";
+import { AppError } from "./utils/AppError";
 import authRoutes from "./modules/auth/auth.routes";
 import bookingsRoutes from "./modules/bookings/bookings.routes";
 import dashboardRoutes from "./modules/dashboard/dashboard.routes";
@@ -19,11 +20,25 @@ if (env.NODE_ENV === "production") {
   app.set("trust proxy", 1);
 }
 
+const allowedOrigins = new Set([
+  "http://localhost:3000",
+  "https://homeserve-client-eta.vercel.app",
+  env.CLIENT_URL,
+]);
+
 app.use(helmet());
 app.use(
   cors({
-    origin: env.CLIENT_URL,
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.has(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new AppError("Origin not allowed by CORS", 403));
+    },
     credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
 app.use(express.json());

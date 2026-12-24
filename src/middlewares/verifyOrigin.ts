@@ -3,6 +3,11 @@ import { env } from "../config/env";
 import { AppError } from "../utils/AppError";
 
 const STATE_CHANGING_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const ALLOWED_ORIGINS = new Set([
+  "http://localhost:3000",
+  "https://homeserve-client-eta.vercel.app",
+  env.CLIENT_URL,
+]);
 
 /**
  * Validates Origin/Referer on state-changing requests when cookies are used,
@@ -34,7 +39,7 @@ export const verifyOrigin = (
     return;
   }
 
-  if (origin !== env.CLIENT_URL) {
+  if (!ALLOWED_ORIGINS.has(origin)) {
     next(new AppError("Invalid request origin", 403));
     return;
   }
