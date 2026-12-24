@@ -18,6 +18,7 @@ router.post(
   "/",
   authenticate,
   authorize("SERVICE_PROVIDER"),
+  uploadSingleImage,
   servicesController.createService
 );
 router.patch(

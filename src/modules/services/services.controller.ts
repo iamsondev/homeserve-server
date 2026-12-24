@@ -43,7 +43,11 @@ export const getServiceById = asyncHandler(async (req: Request, res: Response) =
 
 export const createService = asyncHandler(async (req: Request, res: Response) => {
   const input = createServiceSchema.parse(req.body);
-  const service = await servicesService.createService(req.user!.id, input);
+  const service = await servicesService.createService(
+    req.user!.id,
+    input,
+    req.file?.buffer
+  );
 
   res.status(201).json({
     success: true,

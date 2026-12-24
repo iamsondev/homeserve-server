@@ -119,15 +119,35 @@ export const getServiceById = async (id: string) => {
 
 export const createService = async (
   providerId: string,
-  input: CreateServiceInput
+  input: CreateServiceInput,
+  fileBuffer?: Buffer
 ) => {
-  return prisma.service.create({
-    data: {
-      ...input,
-      providerId,
-    },
-    select: serviceSelect,
-  });
+  let uploaded: { secureUrl: string; publicId: string } | null = null;
+
+  if (fileBuffer) {
+    uploaded = await uploadImageBuffer(fileBuffer, "homeserve/services");
+  }
+
+  try {
+    return await prisma.service.create({
+      data: {
+        ...input,
+        providerId,
+        ...(uploaded
+          ? {
+              imageUrl: uploaded.secureUrl,
+              imagePublicId: uploaded.publicId,
+            }
+          : {}),
+      },
+      select: serviceSelect,
+    });
+  } catch (err) {
+    if (uploaded) {
+      await deleteCloudinaryAsset(uploaded.publicId);
+    }
+    throw err;
+  }
 };
 
 export const updateService = async (
